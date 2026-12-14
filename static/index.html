@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Timing Attack Lab — strncmp side channel</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body class="mode-naive">
+  <header class="topbar">
+    <div class="brand">
+      <span class="mark">⌁</span>
+      <div>
+        <h1>TIMING ATTACK LAB</h1>
+        <p class="subtitle">strncmp side-channel showcase · local only</p>
+      </div>
+    </div>
+    <div class="banner"><span class="pulse"></span> DELIBERATELY VULNERABLE — teaching demo</div>
+  </header>
+
+  <section class="controls" aria-label="Controls">
+    <div class="control-row">
+      <div class="group transport">
+        <span class="glabel">RUN</span>
+        <button id="btn-play" class="btn primary">▶ PLAY</button>
+        <button id="btn-pause" class="btn">❚❚ PAUSE</button>
+        <button id="btn-step" class="btn">STEP ▸</button>
+        <button id="btn-reset" class="btn ghost">RESET</button>
+      </div>
+
+      <div class="group speed-group">
+        <label for="speed" class="glabel">SPEED <span id="speed-val" class="value">20</span>/s</label>
+        <input id="speed" type="range" min="1" max="200" value="20">
+      </div>
+
+      <div class="group">
+        <span class="glabel">COMPARISON</span>
+        <div class="toggle" role="group" aria-label="Comparison mode">
+          <button id="mode-naive" class="toggle-btn active">NAIVE <small>(leaks)</small></button>
+          <button id="mode-constant" class="toggle-btn">CONSTANT-TIME <small>(safe)</small></button>
+        </div>
+      </div>
+    </div>
+
+    <div class="control-row">
+      <div class="group grow">
+        <label for="secret" class="glabel">SECRET <span id="secret-badge" class="badge">—</span></label>
+        <input id="secret" type="password" autocomplete="off" spellcheck="false" placeholder="masked">
+        <small class="hint">Type here to try another secret; length follows automatically.</small>
+      </div>
+      <div class="group">
+        <label for="length" class="glabel">LENGTH</label>
+        <input id="length" type="number" min="1" value="8">
+      </div>
+      <div class="group grow">
+        <label for="charset" class="glabel">CHARSET</label>
+        <input id="charset" type="text" spellcheck="false" value="abcdefghijklmnopqrstuvwxyz0123456789">
+      </div>
+      <div class="group">
+        <label for="average" class="glabel">AVERAGING N</label>
+        <input id="average" type="number" min="1" max="10000" value="100">
+      </div>
+    </div>
+
+    <div id="disclosure" class="disclosure"></div>
+  </section>
+
+  <main class="panels">
+    <section class="panel terminal-panel">
+      <div class="panel-head">
+        <h2>A · TERMINAL <span class="hint">all comparisons</span></h2>
+        <label class="scroll-toggle"><input id="pause-scroll" type="checkbox"> pause scroll</label>
+      </div>
+      <pre id="terminal" aria-live="polite"></pre>
+      <div class="panel-foot"><span class="key ok">■</span> new correct character &nbsp; <span class="key miss">■</span> wrong candidate</div>
+    </section>
+
+    <section class="panel graph-panel">
+      <div class="panel-head">
+        <h2>B · COMPARISON TIME <span class="hint">per candidate, ns</span></h2>
+        <span id="graph-mode" class="tag">NAIVE — LEAKING</span>
+      </div>
+      <canvas id="chart"></canvas>
+      <div class="panel-foot legend">
+        <span class="dot">●</span> averaged comparison time
+        <span class="marker">│</span> correct character found
+      </div>
+    </section>
+
+    <section class="panel deduction-panel">
+      <div class="panel-head">
+        <h2>C · DEDUCTION</h2>
+        <div class="tags">
+          <span id="pass" class="tag pass">pass 1 / 3</span>
+          <span id="pos" class="tag">position 0 / 8</span>
+        </div>
+      </div>
+      <div id="known" class="known" aria-label="Reconstructed password"></div>
+      <div id="trying" class="trying-label hidden"></div>
+      <div class="progress"><div id="bar"></div></div>
+
+      <div class="spaces">
+        <div class="space">
+          <span class="k">NAIVE BRUTE FORCE</span>
+          <strong id="space-naive">—</strong>
+          <small>|charset|^L</small>
+        </div>
+        <div class="space highlight">
+          <span class="k">TIMING GUIDED</span>
+          <strong id="space-timing">—</strong>
+          <small>|charset| × L</small>
+        </div>
+      </div>
+
+      <div id="note" class="note">Connecting…</div>
+      <div id="solve" class="solve hidden"></div>
+    </section>
+  </main>
+
+  <details class="why">
+    <summary>WHY THIS MATTERS</summary>
+    <ul>
+      <li><code>strcmp</code>, hand-rolled byte loops and many framework defaults <strong>exit at the
+        first mismatch</strong>. Time ≈ <code>f(matched_prefix_length)</code>.</li>
+      <li>That difference is a <strong>side channel</strong>. It is not an algorithm bug — it is
+        inherent to how the CPU executes the comparison.</li>
+      <li>A timing-guided attacker cuts the search from <code>|charset|^L</code> (exponential) to
+        about <code>|charset| × L</code> (linear). Watch the two numbers above.</li>
+      <li><strong>Constant-time comparison</strong> (<code>subtle::ConstantTimeEq</code>, the
+        <code>constant_time_eq</code> crate, or a careful hand-rolled version) makes the running
+        time independent of <em>where</em> the mismatch is. Flip the toggle: the leak disappears.</li>
+      <li>Real timing attacks need <strong>averaging and statistics</strong> because of noise. Lower
+        <code>AVERAGING N</code> and watch the step get lost; raise it and watch it return.</li>
+    </ul>
+  </details>
+
+  <footer>local server · in-memory state · no accounts · no persistence · no external calls</footer>
+  <script src="/app.js"></script>
+</body>
+</html>
